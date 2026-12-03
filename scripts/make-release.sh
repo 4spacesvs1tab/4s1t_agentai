@@ -70,8 +70,7 @@ STRIP=(
   "scripts/kb_podcast_probe.py"
   # Project gitignore — comments reveal internal config structure and domain interests
   ".gitignore"
-  # Test suites — internal dev artefacts, not needed by deployers
-  "src/tests"
+  # Scratch test folder (the main suite in src/tests/ is published)
   "tests"
 )
 # ───────────────────────────────────────────────────────────────────────────
