@@ -2,6 +2,8 @@
 
 4S1T is designed to send as little identifiable information to AI providers as possible. This document explains the threat model, the mechanisms in place, and their limitations.
 
+**Purpose and responsible use.** The privacy layer is a data-minimisation control in the spirit of privacy by design (GDPR art. 25). It protects the operator and the people mentioned in prompts from unnecessary disclosure to third-party AI providers. It does **not** hide who holds the provider account. Every call is made with the operator's own API key, under the provider's terms. It is not intended to get around provider policies, usage limits or legal obligations. Tor routing is optional: it is on in the shipped configuration, and setting `tor_proxy: ""` in `src/config/privacy.yaml` turns it off.
+
 ---
 
 ## Threat Model

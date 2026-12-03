@@ -16,7 +16,7 @@ It also runs a background **Knowledge Base**: a continuously updated intelligenc
 
 > **Please Read Before Use**
 >
-> This project started as AI-assisted ("vibe") coding and has since been brought under **Specification-Driven Development (SDD)** — an internal discipline enforced through domain specs, agent specs, and session records in `sdd/`, requiring spec-before-code on all domain changes. Every session is reviewed and directed by a human — AI assists but does not operate autonomously.
+> This project is built with AI-assisted development under **Specification-Driven Development (SDD)**: every domain change starts from a written domain or agent spec, and every working session is recorded. The specs and session records are kept in the private development repository (see [Project History](#project-history)). Every session is reviewed and directed by a human — AI assists but does not operate autonomously.
 >
 > The code architecture follows **Domain-Driven Design (DDD)** principles: bounded contexts, ports and adapters, domain events, and aggregates — separating domain logic from infrastructure concerns.
 >
@@ -33,7 +33,7 @@ It also runs a background **Knowledge Base**: a continuously updated intelligenc
 1. Checks task complexity — simple queries route directly to the synthesis agent; complex tasks are decomposed into a parallel work graph
 2. Assigns subtasks to specialist agents and runs waves concurrently
 3. Scrubs PII from every prompt before it leaves your machine
-4. Routes all AI API calls through Tor to prevent provider fingerprinting
+4. Sends AI providers only what the task needs (data minimisation); outbound AI calls can optionally be routed through Tor so the provider cannot link requests back to the operator's network
 5. Returns the result in the browser and as an encrypted Nostr DM to your phone
 
 **Background Knowledge Base:**
@@ -108,7 +108,7 @@ Four built-in framework agents, plus a dynamic domain expert layer:
 | **Skills** | 45 built-in: web search/scrape, Python execution (sandboxed), data read, chart generation, export, BA/BABOK tools (stakeholder analysis, process model, gap analysis, requirements tracing, business case, decision model, KPI analysis…), KB search, knowledge graph query, diagram generation, vision analysis, reminder and task management |
 | **Knowledge Base** | Hourly ingestion from Nitter/Twitter, YouTube, podcasts, websites, Nostr, Rumble; ChromaDB vector store (bge-m3, 1024-dim); semantic deduplication; contradiction detection across sources; L1→L2→L3 account discovery; semantic alert subscriptions; automated daily briefs |
 | **MCP server** | Exposes the skill framework as Model Context Protocol endpoints (`/mcp/tools`, `/mcp/resources`); external MCP-compatible clients can call any skill via the protocol |
-| **Privacy** | PII scrubbing (13 types: PESEL, NIP, IBAN, credit card, email, phone, passport, IP…); Tor routing for all outbound AI calls; per-agent system prompt variant selection to resist fingerprinting; header anonymisation |
+| **Privacy** | Privacy by design and data minimisation: PII scrubbing before any external AI call (13 types: PESEL, NIP, IBAN, credit card, email, phone, passport, IP…); optional Tor routing for outbound AI calls; varied system-prompt wording and minimal HTTP headers so the provider cannot build a profile of the operator. Protects the operator's own data — it does not hide the operator's use of a provider's service, and it is not meant to get around a provider's terms or controls. See the [threat model](docs/modules/privacy_layer.md) |
 | **Nostr NIP-17** | End-to-end encrypted DMs (GiftWrap / NIP-44 v2); multi-relay fanout with failover; HITL approval flow; live chat |
 | **Multi-provider AI** | Nano-GPT, OpenRouter, OpenAI, local Ollama — switchable per user and per route |
 | **Security** | Argon2 passwords; JWT + optional TOTP/2FA; CSRF tokens; DLP whitelist; append-only audit log; RBAC |
@@ -144,7 +144,7 @@ See [docs/modules/knowledge_base.md](docs/modules/knowledge_base.md) for full sc
 | CPU | Core2Duo (SSE2) | Core i5 8th Gen+ |
 | RAM | 4 GB | 16 GB |
 | Storage | 200 GB HDD | 500 GB SSD |
-| Network | Local LAN | LAN + Tor |
+| Network | Local LAN | LAN (+ Tor, optional) |
 
 > `numpy` is pinned below 2.0 and `cryptography` uses pure-Python fallbacks — the system runs fully on hardware without SSE4.2 or AES-NI. KB ingestion is serialised (2-worker thread pool) to prevent OOM on memory-constrained hardware.
 
@@ -195,7 +195,7 @@ See [INSTALL.md](INSTALL.md) for the full walkthrough: Tor setup, Nostr key gene
 Required on the host before starting:
 
 - **Docker + Docker Compose** — container runtime
-- **Tor** — anonymous outbound routing (`tor` daemon, SOCKS5 on `127.0.0.1:9050`)
+- **Tor** *(optional)* — privacy routing for outbound AI calls (`tor` daemon, SOCKS5 on `127.0.0.1:9050`). It is on in the shipped configuration and blocks AI calls if Tor is unreachable; to call providers directly, set `tor_proxy: ""` in `src/config/privacy.yaml`
 - **Nostr client** — to receive encrypted DMs (e.g. Keychat on mobile)
 - **Redis** — session store and rate limiter (must be running on host; defaults to `redis://localhost:6379/0`)
 - **Nostr relay** — five public relays pre-configured; self-hosted optional
@@ -219,13 +219,32 @@ Full API reference at `/docs` (Swagger UI) when running with `DEBUG=true`.
 
 ---
 
+## Testing
+
+The test suite (over 1,300 tests) lives in [`src/tests/`](src/tests/):
+
+```bash
+pip install -r requirements.txt
+python -m pytest src/tests/ -q
+```
+
+---
+
+## Project History
+
+- Development started in **December 2025**; this release is the result of about 100 commits.
+- Public releases: **v1.0.0** (March 2026), **v1.2.0–v1.2.2** (May 2026), **v1.3.0** (December 2026).
+- The full commit history, the SDD specs and the session records are kept in a **private repository**, because they contain deployment configuration and credentials.
+- Each public release is published as a **single reviewed snapshot**. An automated release gate removes private files and blocks any personal or deployment detail before publication.
+- The earlier release tags were retired in December 2026, when this release process was tightened. Their highlights are listed below.
+
 ## Release History
 
-| Version | Highlights |
-|---|---|
-| v1.3.0 Badger | Knowledge Base reliability — an embedding outage no longer loses items silently (failures are counted and logged, items are re-fetched while the outage lasts, new ingestion health check), 5-minute timeout per ingestion domain so a hung source cannot block briefs, knowledge-diff briefs no longer re-imported, knowledge-diff statistics fixed, ingestion/scheduler hang fixes; Starlette 1.0 compatibility; exact dependency lock (`requirements.in` → `requirements.txt`), PyPDF2 removed; configurable session timeout; known limitation: X/Twitter ingestion via Nitter is unavailable |
-| v1.2.0 | Knowledge Base intelligence platform — multi-source ingestion, contradiction detection, semantic alerts, daily briefs; 45-skill framework; DDD-aligned architecture; registration fix; release privacy hardening |
-| v1.0.0 | First public release — agent orchestration, NIP-17, privacy layer, skills framework, web UI, i18n |
+| Version | Date | Highlights |
+|---|---|---|
+| v1.3.0 Badger | 2026-12 | Knowledge Base reliability — an embedding outage no longer loses items silently (failures are counted and logged, items are re-fetched while the outage lasts, new ingestion health check), 5-minute timeout per ingestion domain so a hung source cannot block briefs, knowledge-diff briefs no longer re-imported, knowledge-diff statistics fixed, ingestion/scheduler hang fixes; Starlette 1.0 compatibility; exact dependency lock (`requirements.in` → `requirements.txt`), PyPDF2 removed; configurable session timeout; known limitation: X/Twitter ingestion via Nitter is unavailable |
+| v1.2.0 – v1.2.2 | 2026-05 | Knowledge Base intelligence platform — multi-source ingestion, contradiction detection, semantic alerts, daily briefs; 45-skill framework; DDD-aligned architecture; registration fix; release privacy hardening |
+| v1.0.0 Aardvark | 2026-03 | First public release — agent orchestration, NIP-17, privacy layer, skills framework, web UI, i18n |
 
 ---
 
