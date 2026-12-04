@@ -35,18 +35,21 @@ The privacy layer protects against a specific set of threats from **AI service p
 **Source:** [src/privacy/pii_scrubber.py](../../src/privacy/pii_scrubber.py)
 **Patterns:** [src/privacy/pii_patterns.py](../../src/privacy/pii_patterns.py)
 
-Before any prompt leaves the machine and is sent to an AI provider, the PII scrubber:
+Before any prompt leaves the machine and is sent to an AI provider, the PII scrubber scans it for 13 types of personal data using regex + checksum validators.
 
-1. Scans the prompt for 13 types of personal data using regex + checksum validators
-2. Replaces each detected value with a numbered placeholder (`[PESEL_1]`, `[EMAIL_2]`, etc.)
-3. Keeps a session-scoped map of placeholder → original value
-4. After the LLM responds, re-injects original values into the response
+Removal is **opt-in**: it is off by default and is switched on per user in the profile page. When personal data triggers an alert (see the tiers below), the user can also choose to remove it for that task only or for the rest of the workflow, send the prompt as it is, or abort.
 
-The LLM reasons over placeholders, not real data. The provider never sees the actual values.
+When removal is on, the scrubber:
+
+1. Replaces each detected value with a numbered placeholder (`[PESEL_1]`, `[EMAIL_2]`, etc.)
+2. Keeps a session-scoped map of placeholder → original value
+3. After the LLM responds, re-injects original values into the response
+
+The LLM then reasons over placeholders, and the provider does not see the detected values.
 
 #### Detected PII Types
 
-**Tier 1 — Critical identifiers** (always scrubbed, always alert)
+**Tier 1 — Critical identifiers** (always alert; removed when removal is on or when chosen in the alert)
 
 | Type | Description | Validation |
 |---|---|---|
@@ -57,7 +60,7 @@ The LLM reasons over placeholders, not real data. The provider never sees the ac
 | `CREDIT_CARD` | 13–19 digit card numbers (spaced or continuous) | Luhn algorithm |
 | `DOWOD` | Polish national ID card (3 letters + 6 digits) | Pattern only |
 
-**Tier 2 — Contact and location data** (scrubbed; alert raised if count ≥ threshold)
+**Tier 2 — Contact and location data** (removed when removal is on; with removal off, an alert is raised when the count reaches the threshold, default 3)
 
 | Type | Description |
 |---|---|
@@ -163,13 +166,13 @@ The HTTP client strips or randomises headers that could identify your installati
 
 ## Privacy in Practice
 
-### What the AI provider sees (with all protections active)
+### What the AI provider sees (with all protections active, including PII removal)
 
 | Data point | What the provider actually receives |
 |---|---|
 | IP address | Tor exit node IP (rotates per circuit) |
 | System prompt | Randomly selected variant (varies per request) |
-| User prompt | Prompt with PII replaced by placeholders |
+| User prompt | Prompt with detected PII replaced by placeholders |
 | User-Agent | Generic string |
 | Language/locale | Not sent |
 | Session continuity | None — each circuit rotation breaks linkability |
@@ -177,8 +180,8 @@ The HTTP client strips or randomises headers that could identify your installati
 ### What the AI provider does NOT see
 
 - Your real IP address
-- Your PESEL, NIP, IBAN, credit card numbers, passport, ID card number
-- Your email addresses, phone numbers, postal codes
+- Your PESEL, NIP, IBAN, credit card numbers, passport, ID card number (when detected and removal is on)
+- Your email addresses, phone numbers, postal codes (when detected and removal is on)
 - The consistent system prompt wording that would identify your software
 
 ---
@@ -206,6 +209,7 @@ The privacy layer reduces exposure — it is not a guarantee of anonymity. Known
 4. **Local storage**: PII appears in logs and the SQLite audit database on your machine — these are not encrypted at rest by default
 5. **Response storage**: After the LLM generates a response and it is delivered to you, the provider may retain it; the system cannot control provider data retention policies
 6. **Human error**: If you include PII in a field the scrubber does not recognise (e.g. a name written in an unusual format), it will not be scrubbed
+7. **Opt-in removal**: Removal is off by default. With removal off, tier-2 data below the alert threshold is sent to the provider without an alert
 
 ---
 
@@ -217,4 +221,4 @@ The privacy layer reduces exposure — it is not a guarantee of anonymity. Known
 | `TOR_REQUIRED` | `.env` | If `true`, agent refuses to start without Tor |
 | PII patterns | `src/privacy/pii_patterns.py` | Add custom regex patterns here |
 | Prompt variants | `src/agents/personas.py` | Add more variants per persona |
-| Scrubbing on/off | Runtime API | PII scrubbing can be toggled per session via the API (admin only) |
+| Removal on/off | Profile page (per user) | Off by default. The PII alert also offers removal for one task or for the rest of the workflow |

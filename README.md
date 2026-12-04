@@ -32,7 +32,7 @@ It also runs a background **Knowledge Base**: a continuously updated intelligenc
 
 1. Checks task complexity — simple queries route directly to the synthesis agent; complex tasks are decomposed into a parallel work graph
 2. Assigns subtasks to specialist agents and runs waves concurrently
-3. Scrubs PII from every prompt before it leaves your machine
+3. Checks every prompt for personal data before it leaves your machine: high-risk identifiers always trigger an approval prompt, and automatic removal can be switched on per user
 4. Sends AI providers only what the task needs (data minimisation); outbound AI calls can optionally be routed through Tor so the provider cannot link requests back to the operator's network
 5. Returns the result in the browser and as an encrypted Nostr DM to your phone
 
@@ -70,7 +70,7 @@ It also runs a background **Knowledge Base**: a continuously updated intelligenc
            │
            ▼
   ┌───────────────────┐
-  │  Privacy Layer    │  PII scrub → Tor → AI provider
+  │  Privacy Layer    │  PII check → Tor → AI provider
   └────────┬──────────┘
            ▼
   ┌───────────────────┐
@@ -108,7 +108,7 @@ Four built-in framework agents, plus a dynamic domain expert layer:
 | **Skills** | 45 built-in: web search/scrape, Python execution (sandboxed), data read, chart generation, export, BA/BABOK tools (stakeholder analysis, process model, gap analysis, requirements tracing, business case, decision model, KPI analysis…), KB search, knowledge graph query, diagram generation, vision analysis, reminder and task management |
 | **Knowledge Base** | Hourly ingestion from Nitter/Twitter, YouTube, podcasts, websites, Nostr, Rumble; ChromaDB vector store (bge-m3, 1024-dim); semantic deduplication; contradiction detection across sources; L1→L2→L3 account discovery; semantic alert subscriptions; automated daily briefs |
 | **MCP server** | Exposes the skill framework as Model Context Protocol endpoints (`/mcp/tools`, `/mcp/resources`); external MCP-compatible clients can call any skill via the protocol |
-| **Privacy** | Privacy by design and data minimisation: PII scrubbing before any external AI call (13 types: PESEL, NIP, IBAN, credit card, email, phone, passport, IP…); optional Tor routing for outbound AI calls; varied system-prompt wording and minimal HTTP headers so the provider cannot build a profile of the operator. Protects the operator's own data — it does not hide the operator's use of a provider's service, and it is not meant to get around a provider's terms or controls. See the [threat model](docs/modules/privacy_layer.md) |
+| **Privacy** | Privacy by design and data minimisation: detection of 13 types of personal data before any external AI call (PESEL, NIP, IBAN, credit card, email, phone, passport, IP…), with an approval prompt for high-risk identifiers and opt-in removal (off by default, switched on per user in the profile); optional Tor routing for outbound AI calls; varied system-prompt wording and minimal HTTP headers so the provider cannot build a profile of the operator. Protects the operator's own data — it does not hide the operator's use of a provider's service, and it is not meant to get around a provider's terms or controls. See the [threat model](docs/modules/privacy_layer.md) |
 | **Nostr NIP-17** | End-to-end encrypted DMs (GiftWrap / NIP-44 v2); multi-relay fanout with failover; HITL approval flow; live chat |
 | **Multi-provider AI** | Nano-GPT, OpenRouter, OpenAI, local Ollama — switchable per user and per route |
 | **Security** | Argon2 passwords; JWT + optional TOTP/2FA; CSRF tokens; DLP whitelist; append-only audit log; RBAC |
@@ -186,7 +186,7 @@ See [INSTALL.md](INSTALL.md) for the full walkthrough: Tor setup, Nostr key gene
 | [docs/architecture/agent_orchestration.md](docs/architecture/agent_orchestration.md) | Task graph, wave scheduling, agents, skills execution model, HITL approval |
 | [docs/modules/knowledge_base.md](docs/modules/knowledge_base.md) | KB ingestion pipeline, vector search, briefs, alerts, source discovery, YAML schema |
 | [docs/modules/nostr_nip17.md](docs/modules/nostr_nip17.md) | NIP-17 setup, relay config, approval flow, compatible clients |
-| [docs/modules/privacy_layer.md](docs/modules/privacy_layer.md) | PII scrubbing, Tor routing, prompt obfuscation, threat model and limitations |
+| [docs/modules/privacy_layer.md](docs/modules/privacy_layer.md) | PII detection and opt-in removal, Tor routing, prompt obfuscation, threat model and limitations |
 
 ---
 
